@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alzheimer's MRI Classifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --surface2: #181c22;
+    --border: #2a2f3a;
+    --border2: #3a4150;
+    --text: #e8ecf4;
+    --muted: #7a8299;
+    --faint: #3d4455;
+    --green: #00e5a0;
+    --green-dim: #003d2a;
+    --amber: #f5c542;
+    --amber-dim: #3d3000;
+    --orange: #f07840;
+    --orange-dim: #3d1800;
+    --red: #e54040;
+    --red-dim: #3d0a0a;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'Space Mono', monospace;
+  }
+ 
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1rem 5rem;
+  }
+ 
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgba(0, 229, 160, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 160, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+ 
+  /* Scan line animation */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(90deg, transparent 0%, var(--green) 50%, transparent 100%);
+    animation: scan 4s ease-in-out infinite;
+    opacity: 0.4;
+  }
+ 
+  @keyframes scan {
+    0%   { top: -2px; opacity: 0; }
+    10%  { opacity: 0.4; }
+    90%  { opacity: 0.4; }
+    100% { top: 100%; opacity: 0; }
+  }
+ 
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    max-width: 500px;
+    position: relative;
+    z-index: 2;
+  }
+ 
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+ 
+  .eyebrow::before,
+  .eyebrow::after {
+    content: '';
+    flex: 1;
+    max-width: 60px;
+    height: 1px;
+    background: var(--green);
+    opacity: 0.4;
+  }
+ 
+  h1 {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.2;
+  }
+ 
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+ 
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 500px;
+    padding: 0;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+  }
+ 
+  /* Top accent line */
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    opacity: 0.6;
+  }
+ 
+  .card-inner { padding: 1.75rem; }
+ 
+  /* Drop zone */
+  #drop-zone {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    background: var(--surface2);
+    transition: border-color 0.2s, background 0.2s;
+  }
+ 
+  #drop-zone:hover,
+  #drop-zone.drag-over {
+    border-color: var(--green);
+    background: rgba(0, 229, 160, 0.04);
+  }
+ 
+  #drop-zone input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+ 
+  .upload-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 14px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    color: var(--green);
+    font-size: 22px;
+  }
+ 
+  #drop-text strong {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    display: block;
+  }
+ 
+  #drop-text p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 5px;
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+ 
+  #preview-img {
+    max-width: 200px;
+    max-height: 200px;
+    border: 1px solid var(--border2);
+    border-radius: 2px;
+    object-fit: cover;
+    display: none;
+    margin: 0 auto 10px;
+    filter: grayscale(20%) contrast(1.1);
+  }
+ 
+  #change-btn {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    display: none;
+    margin-top: 8px;
+    letter-spacing: 0.03em;
+  }
+ 
+  #change-btn:hover { color: var(--text); }
+ 
+  /* Analyze button */
+  #analyze-btn {
+    width: 100%;
+    margin-top: 1.25rem;
+    padding: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    border-radius: 3px;
+    border: 1px solid var(--green);
+    background: rgba(0, 229, 160, 0.08);
+    color: var(--green);
+    cursor: pointer;
+    display: none;
+    text-transform: uppercase;
+    transition: background 0.2s, opacity 0.2s;
+  }
+ 
+  #analyze-btn:hover { background: rgba(0, 229, 160, 0.15); }
+  #analyze-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+ 
+  /* Status */
+  #status {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-top: 10px;
+    min-height: 18px;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+ 
+  .blink { animation: blink 1s step-end infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+ 
+  /* Results */
+  #result-section {
+    display: none;
+    padding: 1.75rem;
+    border-top: 1px solid var(--border);
+  }
+ 
+  .result-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    gap: 12px;
+  }
+ 
+  .result-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+ 
+  #top-label {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+ 
+  .conf-badge {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+ 
+  /* Bar rows */
+  .class-row { margin-bottom: 14px; }
+ 
+  .class-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+ 
+  .class-name {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+ 
+  .class-pct {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+ 
+  .bar-track {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 0;
+    overflow: hidden;
+    border: 1px solid var(--faint);
+  }
+ 
+  .bar-fill {
+    height: 100%;
+    border-radius: 0;
+    transition: width 0.8s cubic-bezier(.4, 0, .2, 1);
+  }
+ 
+  /* Class colors */
+  .b0 { background: var(--green); }
+  .b1 { background: var(--amber); }
+  .b2 { background: var(--orange); }
+  .b3 { background: var(--red); }
+ 
+  .p0 { background: var(--green-dim); color: var(--green); }
+  .p1 { background: var(--amber-dim); color: var(--amber); }
+  .p2 { background: var(--orange-dim); color: var(--orange); }
+  .p3 { background: var(--red-dim); color: var(--red); }
+ 
+  .t0 { color: var(--green); }
+  .t1 { color: var(--amber); }
+  .t2 { color: var(--orange); }
+  .t3 { color: var(--red); }
+ 
+  /* Disclaimer */
+  .disclaimer {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--faint);
+    line-height: 1.9;
+    letter-spacing: 0.04em;
+  }
+ 
+  .disclaimer span { color: var(--muted); }
+ 
+  /* Footer */
+  footer {
+    margin-top: 2.5rem;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--faint);
+    text-align: center;
+    position: relative;
+    z-index: 2;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+ 
+<header>
+  <div class="eyebrow">EfficientNetB0 &bull; 4-class classification</div>
+  <h1>Alzheimer's MRI<br>Classifier</h1>
+  <p>Upload a brain MRI scan to detect the stage of cognitive decline using a deep learning model.</p>
+</header>
+ 
+<div class="card">
+  <div class="card-inner">
+    <div id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <img id="preview-img" alt="MRI Preview">
+      <div id="drop-text">
+        <div class="upload-icon">&#8679;</div>
+        <strong>Drop MRI image here</strong>
+        <p>JPG &nbsp;/&nbsp; PNG &nbsp;/&nbsp; WEBP</p>
+      </div>
+      <button id="change-btn" onclick="resetUpload(event)">[ change image ]</button>
+    </div>
+ 
+    <button id="analyze-btn" onclick="runAnalysis()">&gt;_ Run Analysis</button>
+    <div id="status"></div>
+  </div>
+ 
+  <div id="result-section">
+    <div class="result-label-row">
+      <div>
+        <div class="result-tag">Classification Result</div>
+        <div id="top-label"></div>
+      </div>
+      <div class="conf-badge" id="conf-badge"></div>
+    </div>
+ 
+    <div id="bars"></div>
+ 
+    <div class="disclaimer">
+      <span>// WARNING</span> — For research purposes only.<br>
+      Not a clinical diagnostic tool. Always consult a qualified physician.
+    </div>
+  </div>
+</div>
+ 
+<footer>Model &mdash; alzheimer_cnn_efficientnetb0.h5</footer>
+ 
+<script>
+  // ⚠️ Replace with your EC2 public IP or domain
+  const API_URL = "http://YOUR_EC2_IP:8000/predict";
+ 
+  const CLASSES    = ["Non Demented", "Very Mild Demented", "Mild Demented", "Moderate Demented"];
+  const BAR_CLS    = ["b0", "b1", "b2", "b3"];
+  const PILL_CLS   = ["p0", "p1", "p2", "p3"];
+  const TEXT_CLS   = ["t0", "t1", "t2", "t3"];
+ 
+  let currentFile = null;
+ 
+  const fileInput  = document.getElementById("file-input");
+  const dropZone   = document.getElementById("drop-zone");
+  const previewImg = document.getElementById("preview-img");
+  const dropText   = document.getElementById("drop-text");
+  const changeBtn  = document.getElementById("change-btn");
+  const analyzeBtn = document.getElementById("analyze-btn");
+  const status     = document.getElementById("status");
+ 
+  fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+ 
+  dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    handleFile(e.dataTransfer.files[0]);
+  });
+ 
+  function handleFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    currentFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      previewImg.src = ev.target.result;
+      previewImg.style.display = "block";
+      dropText.style.display = "none";
+      changeBtn.style.display = "inline-block";
+      analyzeBtn.style.display = "block";
+      document.getElementById("result-section").style.display = "none";
+      status.textContent = "";
+    };
+    reader.readAsDataURL(file);
+  }
+ 
+  function resetUpload(e) {
+    e.stopPropagation();
+    currentFile = null;
+    previewImg.style.display = "none";
+    previewImg.src = "";
+    dropText.style.display = "block";
+    changeBtn.style.display = "none";
+    analyzeBtn.style.display = "none";
+    document.getElementById("result-section").style.display = "none";
+    status.textContent = "";
+    fileInput.value = "";
+  }
+ 
+  async function runAnalysis() {
+    if (!currentFile) return;
+    analyzeBtn.disabled = true;
+    status.innerHTML = '<span class="blink">■</span> &nbsp;PROCESSING — sending to model...';
+    document.getElementById("result-section").style.display = "none";
+ 
+    const formData = new FormData();
+    formData.append("file", currentFile);
+ 
+    try {
+      const res = await fetch(API_URL, { method: "POST", body: formData });
+      if (!res.ok) throw new Error("Server error: " + res.status);
+      showResults(await res.json());
+    } catch (err) {
+      status.textContent = "ERR: " + err.message;
+    } finally {
+      analyzeBtn.disabled = false;
+    }
+  }
+ 
+  function showResults(data) {
+    status.textContent = "";
+    const idx = CLASSES.indexOf(data.prediction);
+ 
+    const label = document.getElementById("top-label");
+    label.textContent = data.prediction;
+    label.className = TEXT_CLS[idx];
+ 
+    const badge = document.getElementById("conf-badge");
+    badge.textContent = data.confidence.toFixed(1) + "%";
+    badge.className = "conf-badge " + PILL_CLS[idx];
+ 
+    document.getElementById("bars").innerHTML = CLASSES.map((cls, i) => {
+      const pct = data.probabilities[cls] !== undefined ? data.probabilities[cls] : 0;
+      return `
+        <div class="class-row">
+          <div class="class-meta">
+            <span class="class-name">${cls.toUpperCase()}</span>
+            <span class="class-pct ${TEXT_CLS[i]}">${pct.toFixed(1)}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${BAR_CLS[i]}" style="width: ${pct.toFixed(1)}%"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+ 
+    document.getElementById("result-section").style.display = "block";
+  }
+</script>
+</body>
+</html>
